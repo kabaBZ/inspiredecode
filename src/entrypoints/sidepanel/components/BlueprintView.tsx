@@ -118,12 +118,12 @@ function CarouselCard({
   return (
     <article className="carousel-card">
       <header className="carousel-head">
-        <span className="badge">第 {item.index + 1} 张</span>
+        <span className="badge">第 {item.index} 张</span>
         <span className="role">{item.role || '未标注'}</span>
         <button
           type="button"
           className="link"
-          onClick={() => onCopyPrompt(item.promptZh, `第 ${item.index + 1} 张提示词`)}
+          onClick={() => onCopyPrompt(item.promptZh, `第 ${item.index} 张提示词`)}
         >
           复制提示词
         </button>

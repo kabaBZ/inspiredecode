@@ -78,7 +78,7 @@ function NoteSummary({ capture }: { capture: CaptureResult }) {
       {images.length > 0 && (
         <div className="thumbs">
           {images.map((image) => (
-            <img key={image.index} src={image.dataUrl} alt={`图片 ${image.index + 1}`} />
+            <img key={image.index} src={image.dataUrl} alt={`图片 ${image.index}`} />
           ))}
         </div>
       )}
