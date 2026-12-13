@@ -1,5 +1,86 @@
 <img src="assets/icon.svg" width="64" height="64" alt="">
 
-# InspireDecode
+# InspireDecode（灵感解码）
 
-Created in [T3 Code](https://t3.codes).
+浏览器扩展：在小红书图文笔记页取证，用你自己的 OpenAI-compatible 多模态模型反推出**复刻蓝图**，复制给下游 agent 做爆款复刻。
+
+前端取证 + BYOK（Bring Your Own Key）：没有后端、不托管密钥、不代付模型费用，图片只发送到你配置的模型端点。
+
+## 功能（v1）
+
+- 小红书图文笔记取证：优先读取页面接口响应，回退 SSR 状态与 DOM。
+- 原图直拉并缩放为 JPEG；失败时用 `captureVisibleTab` 截屏裁剪兜底。
+- 一次模型调用产出严格 JSON 的复刻蓝图：爆款诊断、逐图中文素材提示词、封面/标题/正文/话题、轮播顺序与排版、执行清单。
+- 蓝图按“图文版四步法”生成：机器可测硬数据、10% 网格坐标与真实瑕疵、按图型分流模板、目标模型限制；自包含，纯文本 agent 也能执行。
+- 复制整份 Markdown、JSON 或单张提示词；可选导出素材包到本地目录。
+- 本地历史最多 50 条，不存图片。
+
+## 环境要求
+
+- Node.js 20+
+- Chrome / Edge 116+（Side Panel API）
+- 一个支持图片输入的 OpenAI-compatible 端点（Base URL、API Key、模型名）
+
+## 安装与加载
+
+```bash
+npm install
+npm run build
+```
+
+在 `chrome://extensions` 打开“开发者模式”，选择“加载已解压的扩展程序”，指向：
+
+```
+.output/chrome-mv3
+```
+
+开发时用 `npm run dev`，WXT 会启动带扩展的 Chrome 并在源码变化时热更新。
+
+## 使用
+
+1. 打开小红书图文笔记页（`https://www.xiaohongshu.com/explore/...`）。
+2. 点击页面右下角“✦ 解码”悬浮按钮，或点击扩展工具栏图标打开侧边栏。
+3. 在“端点与设置”填入 Base URL、API Key、模型名；需要时补充自定义 headers。保存后点“测试连接”，探针会发送一张小图确认端点具备视觉能力。
+4. 点“取证当前笔记”，确认标题、作者、互动数据与图片缩略图。
+5. 点“解码”。完成后可复制 Markdown / JSON / 单张提示词，或导出素材包。
+6. 导出时选择目录会写入素材包；取消目录选择则只把 Markdown 复制到剪贴板。
+
+## 导出内容
+
+选择目录后写入：
+
+```
+images/01.jpg …
+contact_sheet.jpg
+blueprint.md
+blueprint.json
+agent-instructions.md
+```
+
+目录授权句柄保存在 IndexedDB，下次导出会复用；文件名使用 ASCII 安全字符。
+
+## 隐私与安全
+
+- API Key 只存 `chrome.storage.local`，不写入代码、日志或文档。
+- 笔记图片与元数据直接从浏览器发送到你配置的模型端点，不经过任何中转服务。
+- 扩展不含统计、遥测或远程配置。
+- 截屏兜底需要目标笔记标签页处于活动状态；取证期间请不要切走标签页或缩放页面。
+
+## 已知限制
+
+- v1 只支持小红书图文笔记；抖音视频、抽帧拼图、ASR 等留待 v2。
+- 模型必须支持图片输入；DeepSeek 等不支持视频输入的端点无法直接处理视频。
+- 小红书 DOM 选择器与接口字段可能随线上版本变化，DOM 回退为 best-effort；接口与 SSR 取证的字段以固定 fixture 测试。
+- 原图拉取失败且没有可用视口坐标时，该张图片会被跳过；全部失败时报 `CAPTURE_FAILED`。
+- 部分失败时只返回成功图片，界面不展示逐张失败原因。
+
+## 开发
+
+```bash
+npm run typecheck   # tsc --noEmit
+npm test            # vitest run
+npm run build       # 生产构建到 .output/chrome-mv3
+npm run zip         # 打包 zip
+```
+
+架构、模块契约与验收标准见 [docs/architecture.md](docs/architecture.md)；领域术语见 [docs/GLOSSARY.md](docs/GLOSSARY.md)；复刻方法见 [docs/reference/replication-method.md](docs/reference/replication-method.md)；关键决策见 [docs/adr/](docs/adr/)。
