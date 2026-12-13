@@ -401,8 +401,10 @@ Side Panel ──capture:all──► Background ──capture:note──► Con
                                                      │
                                                      ├─ NoteCollector.getLatest()
                                                      │    ▲
-                                                     │    └─ Content (MAIN) 拦截 fetch/XHR
-                                                     │          via window.postMessage
+                                                     │    ├─ Content (MAIN) 拦截 fetch/XHR
+                                                     │    │     via window.postMessage
+                                                     │    └─ Content (MAIN) 转发 SSR 状态
+                                                     │          (DOMContentLoaded 后一次)
                                                      ▼
 Background ◄── NoteSample ── Content
    │

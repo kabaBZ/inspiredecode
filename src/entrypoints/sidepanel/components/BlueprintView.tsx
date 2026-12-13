@@ -123,7 +123,7 @@ function CarouselCard({
         <button
           type="button"
           className="link"
-          onClick={() => onCopyPrompt(item.promptZh, `第 ${item.index} 张提示词`)}
+          onClick={() => onCopyPrompt(item.promptZh, `第 ${item.index} 张素材提示词`)}
         >
           复制提示词
         </button>
@@ -137,7 +137,7 @@ function CarouselCard({
         <b>图上文字</b> {item.onImageText || '无'}
       </p>
       <p>
-        <b>中文提示词</b>
+        <b>素材提示词</b>
       </p>
       <div className="scroll-box">
         <pre>{item.promptZh || '（无提示词）'}</pre>
