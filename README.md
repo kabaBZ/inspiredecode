@@ -17,7 +17,7 @@
 
 ## 环境要求
 
-- Node.js 20+
+- Node.js 20.19+（推荐 22 LTS）
 - Chrome / Edge 116+（Side Panel API）
 - 一个支持图片输入的 OpenAI-compatible 端点（Base URL、API Key、模型名）
 
@@ -47,17 +47,18 @@ npm run build
 
 ## 导出内容
 
-选择目录后写入：
+选择目录后写入一个以笔记 ID 命名的子目录：
 
 ```
-images/01.jpg …
-contact_sheet.jpg
-blueprint.md
-blueprint.json
-agent-instructions.md
+inspiredecode_<noteId>/
+  images/01.jpg …
+  contact_sheet.jpg
+  blueprint.md
+  blueprint.json
+  agent-instructions.md
 ```
 
-目录授权句柄保存在 IndexedDB，下次导出会复用；文件名使用 ASCII 安全字符。
+目录句柄保存在 IndexedDB；当前每次导出仍会让用户重新选择目录。文件名使用 ASCII 安全字符。
 
 ## 隐私与安全
 
