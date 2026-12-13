@@ -55,11 +55,29 @@ describe('probeEndpoint', () => {
   });
 
   it('falls back to the configured model when the response omits it', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse({ choices: [] })));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(jsonResponse({ choices: [{ message: { content: 'OK' } }] })),
+    );
 
     const result = await probeEndpoint(config);
 
     expect(result.model).toBe('vision-model');
+  });
+
+  it('throws PROBE_FAILED when a 200 response has no choices', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse({ choices: [] })));
+
+    await expect(probeEndpoint(config)).rejects.toMatchObject({ code: 'PROBE_FAILED' });
+  });
+
+  it('throws PROBE_FAILED when a 200 response has empty content', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(jsonResponse({ choices: [{ message: { content: '   ' } }] })),
+    );
+
+    await expect(probeEndpoint(config)).rejects.toMatchObject({ code: 'PROBE_FAILED' });
   });
 
   it('throws PROBE_FAILED on network errors', async () => {

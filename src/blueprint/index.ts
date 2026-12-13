@@ -9,7 +9,7 @@ import {
   type GridInfo,
   type NoteStats,
 } from '../shared';
-import { requestJson } from '../llm';
+import { isInvalidJsonError, requestJson } from '../llm';
 
 const SYSTEM_PROMPT = `你是图文笔记的复刻分析师。读取用户提供的笔记元数据与整组图片，按“图文版四步法”完成解码，产出一份自包含的复刻蓝图，供只有文本能力的下游 agent 直接执行。
 
@@ -269,25 +269,51 @@ function describeIssues(details: unknown): string {
     .join('；');
 }
 
+type AttemptResult =
+  | { ok: true; blueprint: Blueprint }
+  | { ok: false; reason: string };
+
+/**
+ * 一次生成尝试：非 JSON 与 schema 不符都算“可修复”；传输/HTTP/超时错误继续上抛。
+ */
+async function attemptBlueprint(
+  config: EndpointConfig,
+  messages: ChatMessage[],
+): Promise<AttemptResult> {
+  let raw: unknown;
+  try {
+    raw = await requestJson(config, messages);
+  } catch (error) {
+    if (!isInvalidJsonError(error)) throw error;
+    return { ok: false, reason: '不是合法 JSON' };
+  }
+
+  try {
+    return { ok: true, blueprint: parseBlueprint(raw) };
+  } catch (error) {
+    if (error instanceof AppError && error.code === 'INVALID_BLUEPRINT') {
+      return { ok: false, reason: `未通过蓝图结构校验：${describeIssues(error.details)}` };
+    }
+    throw error;
+  }
+}
+
 export async function decodeCapture(
   config: EndpointConfig,
   capture: CaptureResult,
 ): Promise<Blueprint> {
   const messages = buildMessages(capture);
-  const first = await requestJson(config, messages);
+  const first = await attemptBlueprint(config, messages);
+  if (first.ok) return first.blueprint;
 
-  try {
-    return parseBlueprint(first);
-  } catch (error) {
-    if (!(error instanceof AppError) || error.code !== 'INVALID_BLUEPRINT') {
-      throw error;
-    }
+  const repair: ChatMessage = {
+    role: 'user',
+    content: `你上一次的输出${first.reason}。请修正后只输出一份合法 JSON，不要解释、不要 Markdown 代码围栏。`,
+  };
+  const second = await attemptBlueprint(config, [...messages, repair]);
+  if (second.ok) return second.blueprint;
 
-    const repair: ChatMessage = {
-      role: 'user',
-      content: `你上一次的输出未通过蓝图结构校验。问题：${describeIssues(error.details)}。请修正这些字段，只输出一份合法 JSON，不要解释、不要 Markdown 代码围栏。`,
-    };
-    const second = await requestJson(config, [...messages, repair]);
-    return parseBlueprint(second);
-  }
+  throw new AppError('INVALID_BLUEPRINT', '复刻蓝图连续两次输出无效', {
+    attempts: [first.reason, second.reason],
+  });
 }

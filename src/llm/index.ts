@@ -60,15 +60,19 @@ async function readErrorBody(response: Response): Promise<string> {
   return response.text().catch((error: unknown) => describeError(error));
 }
 
-function readAssistantContent(data: unknown): string {
+/** 返回 choices[0].message.content 的非空文本；结构不完整时返回 null。 */
+function readMessageContent(data: unknown): string | null {
   const choices = (data as { choices?: unknown } | null)?.choices;
-  if (!Array.isArray(choices) || choices.length === 0) {
-    throw new AppError('MODEL_ERROR', '模型响应缺少 choices');
-  }
+  if (!Array.isArray(choices) || choices.length === 0) return null;
   const message = (choices[0] as { message?: unknown } | undefined)?.message;
   const content = (message as { content?: unknown } | undefined)?.content;
-  if (typeof content !== 'string' || content.trim() === '') {
-    throw new AppError('MODEL_ERROR', '模型响应缺少文本内容', content);
+  return typeof content === 'string' && content.trim() !== '' ? content : null;
+}
+
+function readAssistantContent(data: unknown): string {
+  const content = readMessageContent(data);
+  if (content === null) {
+    throw new AppError('MODEL_ERROR', '模型响应缺少文本内容');
   }
   return content;
 }
@@ -79,15 +83,30 @@ function stripJsonFence(text: string): string {
   return (fenced?.[1] ?? trimmed).trim();
 }
 
+/** 标记“模型返回了文本但不是 JSON”，供上层决定是否做修复重试。 */
+const INVALID_JSON_KIND = 'invalid-json';
+
 function parseJsonContent(content: string): unknown {
   try {
     return JSON.parse(stripJsonFence(content)) as unknown;
   } catch (error) {
     throw new AppError('MODEL_ERROR', '模型输出不是合法 JSON', {
+      kind: INVALID_JSON_KIND,
       reason: describeError(error),
       content: content.slice(0, 2_000),
     });
   }
+}
+
+/** 传输、HTTP、超时错误没有该标记，因此不会被修复重试。 */
+export function isInvalidJsonError(error: unknown): boolean {
+  if (!(error instanceof AppError) || error.code !== 'MODEL_ERROR') return false;
+  const details = error.details;
+  return (
+    typeof details === 'object' &&
+    details !== null &&
+    (details as { kind?: unknown }).kind === INVALID_JSON_KIND
+  );
 }
 
 export async function probeEndpoint(config: EndpointConfig): Promise<ProbeResult> {
@@ -123,6 +142,11 @@ export async function probeEndpoint(config: EndpointConfig): Promise<ProbeResult
     data = (await response.json()) as unknown;
   } catch (error) {
     throw new AppError('PROBE_FAILED', `探针响应不是合法 JSON：${describeError(error)}`);
+  }
+
+  // 200 也可能是错误体或空 choices；必须确认真拿到模型文本才算探针成功。
+  if (readMessageContent(data) === null) {
+    throw new AppError('PROBE_FAILED', '探针响应缺少可用的模型文本输出');
   }
 
   const returnedModel = (data as { model?: unknown } | null)?.model;

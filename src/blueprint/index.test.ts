@@ -178,6 +178,37 @@ describe('decodeCapture', () => {
     expect(String(repair?.content)).toContain('只输出一份合法 JSON');
   });
 
+  it('retries once when the first output is not JSON', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(completion('抱歉，这次无法给出结构化结果'))
+      .mockResolvedValueOnce(completion(JSON.stringify(makeBlueprint())));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const blueprint = await decodeCapture(config, makeCapture());
+
+    expect(blueprint).toEqual(makeBlueprint());
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    const init = fetchMock.mock.calls[1]?.[1] as RequestInit | undefined;
+    const body = JSON.parse(String(init?.body)) as { messages: Array<{ content: unknown }> };
+    expect(body.messages).toHaveLength(3);
+    expect(String(body.messages[2]?.content)).toContain('不是合法 JSON');
+    expect(String(body.messages[2]?.content)).toContain('只输出一份合法 JSON');
+  });
+
+  it('throws INVALID_BLUEPRINT when both attempts are not JSON', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockImplementation(async () => completion('not json at all'));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(decodeCapture(config, makeCapture())).rejects.toMatchObject({
+      code: 'INVALID_BLUEPRINT',
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it('throws INVALID_BLUEPRINT after the repair attempt also fails', async () => {
     const fetchMock = vi
       .fn()
