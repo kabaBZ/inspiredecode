@@ -562,10 +562,7 @@ function findSsrNotes(state: unknown): Array<{ card: Dict; id: string }> {
   return found;
 }
 
-function readSsrState(): NoteSample | null {
-  if (typeof window === 'undefined') return null;
-  const globalState = window as unknown as Dict;
-  const state = globalState['__INITIAL_STATE__'] ?? globalState['__INITIAL_SSR_STATE__'];
+function sampleFromSsrState(state: unknown): NoteSample | null {
   if (!isDict(state)) return null;
 
   const candidates = findSsrNotes(state);
@@ -577,6 +574,12 @@ function readSsrState(): NoteSample | null {
   const sample = buildSampleFromCard(chosen.card, chosen.id);
   if (!sample || !hasMeaningfulContent(sample)) return null;
   return attachDomRects(sample);
+}
+
+function readSsrState(): NoteSample | null {
+  if (typeof window === 'undefined') return null;
+  const globalState = window as unknown as Dict;
+  return sampleFromSsrState(globalState['__INITIAL_STATE__'] ?? globalState['__INITIAL_SSR_STATE__']);
 }
 
 /**
@@ -608,6 +611,7 @@ export function isSupportedPage(url: string): boolean {
 
 export interface NoteCollector {
   ingestResponse(url: string, body: unknown): void;
+  ingestSsrState(state: unknown): void;
   readSsrState(): NoteSample | null;
   readDom(): NoteSample | null;
   getLatest(): NoteSample | null;
@@ -616,6 +620,12 @@ export interface NoteCollector {
 export function createNoteCollector(): NoteCollector {
   const samples = new Map<string, NoteSample>();
   let lastIngestedId = '';
+
+  function storeSample(sample: NoteSample): void {
+    const previous = samples.get(sample.noteId);
+    samples.set(sample.noteId, previous ? mergeNoteSamples(previous, sample) : sample);
+    lastIngestedId = sample.noteId;
+  }
 
   function ingestResponse(url: string, body: unknown): void {
     if (!isNoteResponseUrl(url)) return;
@@ -634,10 +644,13 @@ export function createNoteCollector(): NoteCollector {
       if (expected && noteId !== expected) continue;
       const sample = buildSampleFromCard(card, fallbackId);
       if (!sample) continue;
-      const previous = samples.get(noteId);
-      samples.set(noteId, previous ? mergeNoteSamples(previous, sample) : sample);
-      lastIngestedId = noteId;
+      storeSample(sample);
     }
+  }
+
+  function ingestSsrState(state: unknown): void {
+    const sample = sampleFromSsrState(state);
+    if (sample) storeSample(sample);
   }
 
   function getLatest(): NoteSample | null {
@@ -648,5 +661,5 @@ export function createNoteCollector(): NoteCollector {
     return readSsrState() ?? readDom();
   }
 
-  return { ingestResponse, readSsrState, readDom, getLatest };
+  return { ingestResponse, ingestSsrState, readSsrState, readDom, getLatest };
 }

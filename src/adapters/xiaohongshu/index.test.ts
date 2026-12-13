@@ -302,6 +302,45 @@ describe('NoteCollector.readSsrState', () => {
   });
 });
 
+describe('NoteCollector.ingestSsrState', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('stores a SSR snapshot forwarded from the MAIN world', () => {
+    vi.stubGlobal('window', {
+      location: { href: 'https://www.xiaohongshu.com/explore/ssr-2' },
+      devicePixelRatio: 1,
+    });
+
+    const collector = makeCollector();
+    collector.ingestSsrState({
+      note: {
+        noteDetailMap: {
+          'ssr-2': {
+            note: {
+              noteId: 'ssr-2',
+              title: 'SSR 转发标题',
+              imageList: [{ urlDefault: 'https://i/ssr-2.jpg' }],
+            },
+          },
+        },
+      },
+    });
+
+    expect(collector.getLatest()?.noteId).toBe('ssr-2');
+    expect(collector.getLatest()?.title).toBe('SSR 转发标题');
+  });
+
+  it('ignores malformed SSR snapshots', () => {
+    const collector = makeCollector();
+    collector.ingestSsrState(null);
+    collector.ingestSsrState({});
+    collector.ingestSsrState('not-json');
+    expect(collector.getLatest()).toBeNull();
+  });
+});
+
 describe('NoteCollector page scoping', () => {
   afterEach(() => {
     vi.unstubAllGlobals();

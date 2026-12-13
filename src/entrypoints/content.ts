@@ -6,6 +6,7 @@ import type {
   ContentMessage,
   ContentResponse,
   MainWorldResponseEvent,
+  MainWorldSsrEvent,
   RuntimeMessage,
 } from '../shared/messages';
 import { createNoteCollector, isSupportedPage } from '../adapters/xiaohongshu';
@@ -30,6 +31,13 @@ function isMainWorldResponse(data: unknown): data is MainWorldResponseEvent {
   if (data['source'] !== MESSAGE_SOURCE || data['type'] !== 'network-response') return false;
   const payload = data['payload'];
   return isDict(payload) && typeof payload['url'] === 'string' && 'body' in payload;
+}
+
+function isMainWorldSsrEvent(data: unknown): data is MainWorldSsrEvent {
+  if (!isDict(data)) return false;
+  if (data['source'] !== MESSAGE_SOURCE || data['type'] !== 'ssr-state') return false;
+  const payload = data['payload'];
+  return isDict(payload) && 'state' in payload;
 }
 
 function isContentMessage(message: unknown): message is ContentMessage {
@@ -71,6 +79,8 @@ interface Launcher {
 
 function mountLauncher(): Launcher | null {
   if (document.getElementById(HOST_ID)) return null;
+  const root = document.documentElement;
+  if (!root) return null;
 
   const host = document.createElement('div');
   host.id = HOST_ID;
@@ -193,8 +203,7 @@ function mountLauncher(): Launcher | null {
     void openPanel();
   });
 
-  document.documentElement.appendChild(host);
-
+  root.appendChild(host);
   const update = (): void => {
     const supported = isSupportedPage(location.href);
     wrap.hidden = !supported;
@@ -234,6 +243,9 @@ function watchLauncher(launcher: Launcher): void {
   window.addEventListener('scroll', schedule, { passive: true, capture: true });
   window.addEventListener('resize', schedule, { passive: true });
   window.addEventListener('popstate', schedule);
+  // 内容脚本在 document_start 注入，笔记容器要等 DOM 解析后才出现。
+  document.addEventListener('DOMContentLoaded', schedule, { once: true });
+  window.addEventListener('load', schedule, { once: true });
 
   let currentHref = location.href;
   window.setInterval(() => {
@@ -248,12 +260,19 @@ function watchLauncher(launcher: Launcher): void {
 
 export default defineContentScript({
   matches: ['https://www.xiaohongshu.com/*'],
+  runAt: 'document_start',
   main() {
     const collector = createNoteCollector();
 
     window.addEventListener('message', (event) => {
-      if (event.source !== window || !isMainWorldResponse(event.data)) return;
-      collector.ingestResponse(event.data.payload.url, event.data.payload.body);
+      if (event.source !== window) return;
+      if (isMainWorldResponse(event.data)) {
+        collector.ingestResponse(event.data.payload.url, event.data.payload.body);
+        return;
+      }
+      if (isMainWorldSsrEvent(event.data)) {
+        collector.ingestSsrState(event.data.payload.state);
+      }
     });
 
     browser.runtime.onMessage.addListener((message: unknown) => {

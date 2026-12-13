@@ -278,6 +278,7 @@ export function isSupportedPage(url: string): boolean;
 
 export interface NoteCollector {
   ingestResponse(url: string, body: unknown): void;
+  ingestSsrState(state: unknown): void;
   readSsrState(): NoteSample | null;
   readDom(): NoteSample | null;
   getLatest(): NoteSample | null;
@@ -289,6 +290,8 @@ export function createNoteCollector(): NoteCollector;
 - `isSupportedPage` 接受 `https://www.xiaohongshu.com/explore/*` 与 `/discovery/item/*`。
 - `ingestResponse` 只处理与笔记详情相关的响应；同一 `noteId` 多次响应时合并字段。
 - `getLatest` 返回合并后的最新样本；优先响应数据，其次 SSR，其次 DOM。
+- ISOLATED world 读不到页面的 `window.__INITIAL_STATE__`：MAIN world 在 `DOMContentLoaded` 后通过 `MainWorldSsrEvent` 转发一次 SSR 状态，ISOLATED 用 `ingestSsrState` 合并。
+- ISOLATED 内容脚本在 `document_start` 注入并尽早注册 `message` 监听，避免漏掉页面加载早期的笔记接口响应。
 
 ### 4.2 取证管线（`src/capture/index.ts`，模块 B）
 

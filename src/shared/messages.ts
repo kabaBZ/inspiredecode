@@ -31,3 +31,15 @@ export interface MainWorldResponseEvent {
     at: number;
   };
 }
+
+/** MAIN world 转发的 SSR 初始状态；ISOLATED world 读不到页面全局，只能这样取。 */
+export interface MainWorldSsrEvent {
+  source: 'inspiredecode:main';
+  type: 'ssr-state';
+  payload: {
+    state: unknown;
+    at: number;
+  };
+}
+
+export type MainWorldEvent = MainWorldResponseEvent | MainWorldSsrEvent;

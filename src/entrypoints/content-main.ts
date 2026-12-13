@@ -2,11 +2,13 @@
 // 再由 wxt.config.ts 的 manifest 显式注册为 MAIN world、document_start 的内容脚本。
 import { defineContentScript } from 'wxt/utils/define-content-script';
 import { MESSAGE_SOURCE } from '../shared/constants';
-import type { MainWorldResponseEvent } from '../shared/messages';
+import type { MainWorldResponseEvent, MainWorldSsrEvent } from '../shared/messages';
 import { isNoteResponseUrl } from '../adapters/xiaohongshu';
 
 interface HookedWindow extends Window {
   __inspireDecodeMainHooked__?: boolean;
+  __INITIAL_STATE__?: unknown;
+  __INITIAL_SSR_STATE__?: unknown;
 }
 
 /** 把响应体转发给 ISOLATED world；失败不影响页面本身。 */
@@ -121,6 +123,24 @@ function installXhrHook(): void {
   } as unknown as typeof proto.send;
 }
 
+/** ISOLATED world 读不到页面的 JS 全局，SSR 状态需要从 MAIN world 转发一次。 */
+function emitSsrState(): void {
+  const pageWindow = window as HookedWindow;
+  const state = pageWindow.__INITIAL_STATE__ ?? pageWindow.__INITIAL_SSR_STATE__;
+  if (typeof state !== 'object' || state === null) return;
+
+  const event: MainWorldSsrEvent = {
+    source: MESSAGE_SOURCE,
+    type: 'ssr-state',
+    payload: { state, at: Date.now() },
+  };
+  try {
+    window.postMessage(event, window.location.origin);
+  } catch (error) {
+    console.warn('[InspireDecode] SSR postMessage failed', error);
+  }
+}
+
 export default defineContentScript({
   matches: ['https://www.xiaohongshu.com/*'],
   world: 'MAIN',
@@ -132,5 +152,12 @@ export default defineContentScript({
 
     installFetchHook();
     installXhrHook();
+
+    // MAIN 脚本在 document_start 执行，SSR 状态通常要等页面内联脚本跑完才可用。
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', emitSsrState, { once: true });
+    } else {
+      emitSsrState();
+    }
   },
 });
