@@ -1,4 +1,4 @@
-import type { CaptureResult, EndpointConfig, ImageOptions, Settings } from './domain';
+import type { CaptureResult, EndpointConfig, ImageOptions, NoteSample, Settings } from './domain';
 import type { AppErrorShape } from './errors';
 
 export type RuntimeMessage =
@@ -15,6 +15,12 @@ export type RuntimeMessage =
 export type RuntimeResponse<T = unknown> =
   | { ok: true; data: T }
   | { ok: false; error: AppErrorShape };
+
+/** 后台 → 内容脚本的消息。 */
+export type ContentMessage = { type: 'capture:note' };
+
+/** 内容脚本响应后台的消息。 */
+export type ContentResponse = RuntimeResponse<NoteSample>;
 
 export interface MainWorldResponseEvent {
   source: 'inspiredecode:main';

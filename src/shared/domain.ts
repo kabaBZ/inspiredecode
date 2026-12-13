@@ -12,11 +12,21 @@ export interface NoteStats {
   shares?: number;
 }
 
+export interface ImageRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  dpr: number;
+}
+
 export interface NoteImage {
   index: number;
   url?: string;
   width?: number;
   height?: number;
+  /** 当前视口坐标，供截屏兜底使用；页面滚动后可能失效。 */
+  rect?: ImageRect;
 }
 
 export interface NoteSample {

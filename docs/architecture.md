@@ -64,6 +64,16 @@ export interface NoteImage {
   url?: string;
   width?: number;
   height?: number;
+  /** 当前视口坐标，供截屏兜底使用；页面滚动后可能失效。 */
+  rect?: ImageRect;
+}
+
+export interface ImageRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  dpr: number;
 }
 
 export interface NoteSample {
@@ -232,6 +242,12 @@ export type RuntimeMessage =
 export type RuntimeResponse<T = unknown> =
   | { ok: true; data: T }
   | { ok: false; error: AppErrorShape };
+
+/** 后台 → 内容脚本的消息。 */
+export type ContentMessage = { type: 'capture:note' };
+
+/** 内容脚本响应后台的消息。 */
+export type ContentResponse = RuntimeResponse<NoteSample>;
 
 export interface MainWorldResponseEvent {
   source: 'inspiredecode:main';
