@@ -302,10 +302,11 @@ export interface CaptureImagesInput {
 export async function captureImages(input: CaptureImagesInput): Promise<CapturedImage[]>;
 ```
 
-- 顺序：原图 URL 直拉 → 元素画布截取 → `captureVisibleTab` 裁剪。
+- 顺序：原图 URL 直拉 → `captureVisibleTab` 裁剪兜底。元素画布截取需要内容脚本协作且收益有限，v1 不做。
 - 输出统一为 JPEG data URL，长边不超过 `options.longEdge`，最多 `options.maxImages` 张。
 - 单张失败不终止整批；全部失败抛 `CAPTURE_FAILED`。
 - 纯数学函数（裁剪、缩放、文件名）单独导出并测试。
+- `captureVisibleTab` 截取的是窗口的**活动标签页**；后台在取证前必须确保目标笔记标签页处于活动状态，否则会截到其他页面。
 
 ### 4.3 模型与蓝图（`src/llm/index.ts` + `src/blueprint/index.ts`，模块 C）
 
