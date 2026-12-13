@@ -29,8 +29,9 @@ UI (D) ──────► shared
   ├──────────► blueprint (C, 纯函数：渲染/指令)
   ├──────────► export/storage (E)
   └── messages ──► background (E)
-background (E) ──► capture (B), blueprint/llm (C), storage (E), shared
+background (E) ──► adapters/xiaohongshu (A), capture (B), blueprint/llm (C), storage (E), shared
 content (A) ─────► adapters/xiaohongshu (A), shared
+content-main (A) ─► adapters/xiaohongshu (A), shared
 capture (B) ─────► shared
 llm (C) ─────────► shared
 blueprint (C) ───► llm (C), shared
@@ -348,8 +349,6 @@ export async function listHistory(): Promise<HistoryEntry[]>;
 export async function getHistory(id: string): Promise<HistoryEntry | null>;
 export async function addHistory(entry: HistoryEntry): Promise<void>;
 export async function clearHistory(): Promise<void>;
-export async function getDirectoryHandle(): Promise<FileSystemDirectoryHandle | null>;
-export async function saveDirectoryHandle(handle: FileSystemDirectoryHandle): Promise<void>;
 
 // export
 export interface ExportBundle {
@@ -369,9 +368,8 @@ export async function copyMarkdown(markdown: string): Promise<void>;
 ```
 
 - 设置与历史存 `chrome.storage.local`；历史上限 `HISTORY_LIMIT`，不存图片。
-- 目录句柄存 IndexedDB；`pickDirectory` 必须由侧边栏的用户手势直接触发。
-- 素材包结构：`images/01.jpg`…、`contact_sheet.jpg`、`blueprint.md`、`blueprint.json`、`agent-instructions.md`。
-- 未选择目录时只复制 Markdown。
+- 目录由用户在导出时通过 `showDirectoryPicker` 选择，不持久化句柄；取消选择时只复制 Markdown。
+- 素材包结构：`inspiredecode_<noteId>/images/01.jpg`…、`contact_sheet.jpg`、`blueprint.md`、`blueprint.json`、`agent-instructions.md`。
 
 ### 4.5 后台编排（`src/runtime/router.ts` + `src/entrypoints/background.ts`，模块 E）
 
@@ -508,4 +506,4 @@ src/
 - `capture:all` 正确编排内容脚本与取证管线。
 - 历史上限与清除生效；设置持久化。
 - 素材包文件名与目录结构符合约定；目录句柄可复用。
-- 使用 mock 的 `chrome`/IndexedDB 做单测。
+- 使用 mock 的 `chrome`/文件系统做单测。

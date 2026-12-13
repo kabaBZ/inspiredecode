@@ -25,13 +25,11 @@ import {
   SETTINGS_KEY,
   addHistory,
   clearHistory,
-  getDirectoryHandle,
   getHistory,
   getSettings,
   listHistory,
   mergeHistory,
   normalizeSettings,
-  saveDirectoryHandle,
   saveSettings,
 } from './index';
 
@@ -193,18 +191,5 @@ describe('storage', () => {
     mocks.get.mockRejectedValueOnce(new Error('disk'));
 
     await expect(listHistory()).rejects.toMatchObject({ code: 'STORAGE_ERROR' });
-  });
-
-  it('reports STORAGE_ERROR when IndexedDB is unavailable', async () => {
-    vi.stubGlobal('indexedDB', undefined);
-
-    try {
-      await expect(getDirectoryHandle()).rejects.toMatchObject({ code: 'STORAGE_ERROR' });
-      await expect(
-        saveDirectoryHandle({} as FileSystemDirectoryHandle),
-      ).rejects.toMatchObject({ code: 'STORAGE_ERROR' });
-    } finally {
-      vi.unstubAllGlobals();
-    }
   });
 });

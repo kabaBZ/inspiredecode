@@ -5,10 +5,6 @@ import type { HistoryEntry, Settings } from '../shared';
 export const SETTINGS_KEY = 'inspiredecode:settings';
 export const HISTORY_KEY = 'inspiredecode:history';
 
-const DATABASE_NAME = 'inspiredecode';
-const DATABASE_VERSION = 1;
-const HANDLE_STORE = 'handles';
-const EXPORT_DIR_KEY = 'export-dir';
 const EMPTY_ENDPOINT = { baseUrl: '', apiKey: '', model: '' } as const;
 
 export async function getSettings(): Promise<Settings> {
@@ -55,36 +51,6 @@ export async function addHistory(entry: HistoryEntry): Promise<void> {
 export async function clearHistory(): Promise<void> {
   try {
     await browser.storage.local.remove(HISTORY_KEY);
-  } catch (error) {
-    throw toStorageError(error);
-  }
-}
-
-export async function getDirectoryHandle(): Promise<FileSystemDirectoryHandle | null> {
-  try {
-    const database = await openDatabase();
-    try {
-      const transaction = database.transaction(HANDLE_STORE, 'readonly');
-      const stored = await requestResult(transaction.objectStore(HANDLE_STORE).get(EXPORT_DIR_KEY));
-      return (stored as FileSystemDirectoryHandle | undefined) ?? null;
-    } finally {
-      database.close();
-    }
-  } catch (error) {
-    throw toStorageError(error);
-  }
-}
-
-export async function saveDirectoryHandle(handle: FileSystemDirectoryHandle): Promise<void> {
-  try {
-    const database = await openDatabase();
-    try {
-      const transaction = database.transaction(HANDLE_STORE, 'readwrite');
-      transaction.objectStore(HANDLE_STORE).put(handle, EXPORT_DIR_KEY);
-      await transactionComplete(transaction);
-    } finally {
-      database.close();
-    }
   } catch (error) {
     throw toStorageError(error);
   }
@@ -142,33 +108,4 @@ function toStorageError(error: unknown): AppError {
     '存储读写失败',
     error instanceof Error ? error.message : String(error),
   );
-}
-
-function openDatabase(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.open(DATABASE_NAME, DATABASE_VERSION);
-    request.onupgradeneeded = () => {
-      const database = request.result;
-      if (!database.objectStoreNames.contains(HANDLE_STORE)) {
-        database.createObjectStore(HANDLE_STORE);
-      }
-    };
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error ?? new Error('IndexedDB 打开失败'));
-  });
-}
-
-function requestResult<T>(request: IDBRequest<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error ?? new Error('IndexedDB 请求失败'));
-  });
-}
-
-function transactionComplete(transaction: IDBTransaction): Promise<void> {
-  return new Promise((resolve, reject) => {
-    transaction.oncomplete = () => resolve();
-    transaction.onerror = () => reject(transaction.error ?? new Error('IndexedDB 事务失败'));
-    transaction.onabort = () => reject(transaction.error ?? new Error('IndexedDB 事务中止'));
-  });
 }

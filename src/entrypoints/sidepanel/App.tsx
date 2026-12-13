@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { buildAgentInstructions } from '../../blueprint';
 import { copyMarkdown, exportBundle, pickDirectory } from '../../export';
-import { saveDirectoryHandle } from '../../storage';
 import type {
   Blueprint,
   CaptureResult,
@@ -179,7 +178,6 @@ export default function App() {
       if (dir) {
         const agentInstructions = buildAgentInstructions(blueprint);
         const bundle = assembleExportBundle(capture, blueprint, markdown, agentInstructions);
-        await saveDirectoryHandle(dir);
         await exportBundle(bundle, dir);
         setNotice({ kind: 'info', text: '素材包已导出到所选目录' });
       } else {

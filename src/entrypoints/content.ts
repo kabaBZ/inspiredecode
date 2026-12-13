@@ -275,9 +275,11 @@ export default defineContentScript({
       }
     });
 
-    browser.runtime.onMessage.addListener((message: unknown) => {
+    // Chrome 148 之前不接受监听器返回 Promise；用 sendResponse 保持兼容。
+    browser.runtime.onMessage.addListener((message: unknown, _sender, sendResponse) => {
       if (!isContentMessage(message)) return undefined;
-      return Promise.resolve(handleCapture(collector));
+      sendResponse(handleCapture(collector));
+      return true;
     });
 
     const launcher = mountLauncher();
