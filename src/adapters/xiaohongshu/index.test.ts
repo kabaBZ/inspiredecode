@@ -332,6 +332,27 @@ describe('NoteCollector.ingestSsrState', () => {
     expect(collector.getLatest()?.title).toBe('SSR 转发标题');
   });
 
+  it('keeps response fields authoritative even if the page snapshot arrived first', () => {
+    const collector = makeCollector();
+    collector.ingestSsrState({ noteId: 'abc', title: '旧标题', desc: '正文',
+      imageList: [{ urlDefault: 'https://i/old.jpg' }], interactInfo: { likedCount: 2 } });
+    collector.ingestResponse(FEED_URL, { data: { note_card: {
+      note_id: 'abc', title: '新标题', image_list: [{ url_default: 'https://i/new.jpg' }],
+      interact_info: { liked_count: 10 },
+    } } });
+    expect(collector.getLatest()).toMatchObject({
+      title: '新标题', desc: '正文', images: [{ url: 'https://i/new.jpg' }], stats: { likes: 10 },
+    });
+  });
+
+  it('never uses a different note when the page changes', () => {
+    vi.stubGlobal('window', {
+      location: { href: 'https://www.xiaohongshu.com/explore/current' },
+      __INITIAL_STATE__: { noteId: 'previous', title: '上一条笔记' },
+    });
+    expect(makeCollector().getLatest()).toBeNull();
+  });
+
   it('ignores malformed SSR snapshots', () => {
     const collector = makeCollector();
     collector.ingestSsrState(null);

@@ -4,11 +4,12 @@ import { formatTimestamp } from '../helpers';
 interface HistorySectionProps {
   entries: HistoryEntry[];
   loading: boolean;
+  disabled: boolean;
   onLoad: (id: string) => void;
   onClear: () => void;
 }
 
-export function HistorySection({ entries, loading, onLoad, onClear }: HistorySectionProps) {
+export function HistorySection({ entries, loading, disabled, onLoad, onClear }: HistorySectionProps) {
   return (
     <section className="panel-section">
       <div className="section-head">
@@ -17,7 +18,7 @@ export function HistorySection({ entries, loading, onLoad, onClear }: HistorySec
           type="button"
           className="link danger"
           onClick={onClear}
-          disabled={loading || entries.length === 0}
+          disabled={disabled || loading || entries.length === 0}
         >
           清空
         </button>
@@ -34,7 +35,7 @@ export function HistorySection({ entries, loading, onLoad, onClear }: HistorySec
                 type="button"
                 className="history-item"
                 onClick={() => onLoad(entry.id)}
-                disabled={loading}
+                disabled={disabled || loading}
               >
                 <span className="history-title">{entry.note.title || '（无标题）'}</span>
                 <span className="history-date">{formatTimestamp(entry.createdAt)}</span>

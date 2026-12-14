@@ -123,7 +123,10 @@ function CarouselCard({
         <button
           type="button"
           className="link"
-          onClick={() => onCopyPrompt(item.promptZh, `第 ${item.index} 张素材提示词`)}
+          onClick={() => onCopyPrompt(
+            item.negative.trim() ? `${item.promptZh}\n负面提示词：${item.negative}` : item.promptZh,
+            `第 ${item.index} 张素材提示词`,
+          )}
         >
           复制提示词
         </button>

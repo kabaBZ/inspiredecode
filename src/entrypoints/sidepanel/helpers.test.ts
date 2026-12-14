@@ -131,6 +131,12 @@ describe('settings draft conversion', () => {
     });
   });
 
+  it('rejects missing model names and malformed endpoint addresses', () => {
+    expect(() => draftToSettings(validDraft({ model: ' ' }))).toThrow('模型名称');
+    expect(() => draftToSettings(validDraft({ baseUrl: 'https://' }))).toThrow('端点地址');
+    expect(() => draftToSettings(validDraft({ baseUrl: 'example.test' }))).toThrow('端点地址');
+  });
+
   it('trims endpoint fields and parses options', () => {
     const settings = draftToSettings(validDraft());
 

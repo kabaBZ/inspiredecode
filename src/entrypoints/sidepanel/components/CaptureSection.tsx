@@ -4,6 +4,7 @@ interface CaptureSectionProps {
   capture: CaptureResult | null;
   capturing: boolean;
   decoding: boolean;
+  disabled: boolean;
   onCapture: () => void;
   onDecode: () => void;
 }
@@ -12,6 +13,7 @@ export function CaptureSection({
   capture,
   capturing,
   decoding,
+  disabled,
   onCapture,
   onDecode,
 }: CaptureSectionProps) {
@@ -20,14 +22,14 @@ export function CaptureSection({
       <h2>取证与解码</h2>
 
       <div className="button-row">
-        <button type="button" onClick={onCapture} disabled={capturing || decoding}>
+        <button type="button" onClick={onCapture} disabled={disabled || capturing || decoding}>
           {capturing ? '取证中…' : '取证当前笔记'}
         </button>
         <button
           type="button"
           className="primary"
           onClick={onDecode}
-          disabled={!capture || capturing || decoding}
+          disabled={capture?.images[0]?.index !== 1 || disabled || capturing || decoding}
         >
           {decoding ? '解码中…' : '解码'}
         </button>
@@ -73,7 +75,14 @@ function NoteSummary({ capture }: { capture: CaptureResult }) {
         </div>
       )}
 
-      <p className="muted">{images.length} 张图片</p>
+      <p className="muted">已取证 {images.length} / {note.images.length} 张图片</p>
+      {images[0]?.index !== 1 ? (
+        <p role="alert" className="error">未取得封面，请打开笔记首图后重新取证。</p>
+      ) : images.length < note.images.length && (
+        <p className="muted">
+          受取证数量上限或图片加载影响，本次仅解码原笔记第 {images.map(image => image.index).join('、')} 张，按下方顺序导出。
+        </p>
+      )}
 
       {images.length > 0 && (
         <div className="thumbs">

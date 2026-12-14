@@ -291,7 +291,7 @@ export function createNoteCollector(): NoteCollector;
 - `isSupportedPage` 接受 `https://www.xiaohongshu.com/explore/*` 与 `/discovery/item/*`。
 - `ingestResponse` 只处理与笔记详情相关的响应；同一 `noteId` 多次响应时合并字段。
 - `getLatest` 返回合并后的最新样本；优先响应数据，其次 SSR，其次 DOM。
-- ISOLATED world 读不到页面的 `window.__INITIAL_STATE__`：MAIN world 在 `DOMContentLoaded` 后通过 `MainWorldSsrEvent` 转发一次 SSR 状态，ISOLATED 用 `ingestSsrState` 合并。
+- ISOLATED world 读不到页面的 `window.__INITIAL_STATE__`。MAIN world 在文档解析完成时通过 `MainWorldSsrEvent` 转发 SSR 状态，若状态尚未就绪则等到 `DOMContentLoaded`。ISOLATED 用 `ingestSsrState` 保存快照，只补充当前笔记接口缺失的字段。
 - ISOLATED 内容脚本在 `document_start` 注入并尽早注册 `message` 监听，避免漏掉页面加载早期的笔记接口响应。
 
 ### 4.2 取证管线（`src/capture/index.ts`，模块 B）
@@ -334,7 +334,8 @@ export async function decodeCapture(
 ): Promise<Blueprint>;
 ```
 
-- `probeEndpoint` 发送一张小图，失败抛 `PROBE_FAILED`。
+- `probeEndpoint` 发送一张色块图，核对返回的颜色顺序，失败抛 `PROBE_FAILED`。
+- 解码前确认首张取证图片是封面。蓝图的 `sample` 使用取证数据，`carousel` 必须与实际输入张数相同，按取证顺序从 1 连续编号。
 - `decodeCapture` = `buildMessages` → `requestJson` → `parseBlueprint`；校验失败时带错误信息重试一次，仍失败抛 `INVALID_BLUEPRINT`。
 - `renderMarkdown` 与 `buildAgentInstructions` 是纯函数，输出稳定。
 - `sanitizeFilename` 只保留 ASCII 字母、数字、下划线和短横线。

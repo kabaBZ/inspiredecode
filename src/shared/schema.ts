@@ -2,6 +2,9 @@ import { z } from 'zod';
 import { BLUEPRINT_VERSION } from './constants';
 import type { Blueprint } from './domain';
 
+const requiredText = z.string().trim().min(1, '请填写内容');
+const percentage = z.number().min(0).max(100);
+
 const noteStatsSchema = z.object({
   likes: z.number().optional(),
   collects: z.number().optional(),
@@ -10,33 +13,33 @@ const noteStatsSchema = z.object({
 });
 
 const gridInfoSchema = z.object({
-  subjectTopPct: z.number().optional(),
-  subjectHeightPct: z.number().optional(),
+  subjectTopPct: percentage.optional(),
+  subjectHeightPct: percentage.optional(),
   textBlocks: z.array(z.string()).optional(),
 });
 
 const carouselItemSchema = z.object({
-  index: z.number(),
-  role: z.string(),
-  composition: z.string(),
+  index: z.int().positive(),
+  role: requiredText,
+  composition: requiredText,
   grid: gridInfoSchema,
   onImageText: z.string(),
-  promptZh: z.string(),
+  promptZh: requiredText,
   negative: z.string(),
-  layout: z.string(),
+  layout: requiredText,
 });
 
 const diagnosisSchema = z.object({
-  hook: z.string(),
-  audience: z.string(),
-  emotion: z.string(),
-  whyItWorks: z.string(),
-  commentBait: z.string(),
+  hook: requiredText,
+  audience: requiredText,
+  emotion: requiredText,
+  whyItWorks: requiredText,
+  commentBait: requiredText,
 });
 
 const noteCopySchema = z.object({
-  title: z.string(),
-  body: z.string(),
+  title: requiredText,
+  body: requiredText,
   hashtags: z.array(z.string()),
 });
 
@@ -45,12 +48,18 @@ export const BlueprintSchema: z.ZodType<Blueprint> = z.object({
   sample: z.object({
     platform: z.literal('xiaohongshu'),
     url: z.string(),
-    imageCount: z.number(),
+    imageCount: z.int().positive(),
     tags: z.array(z.string()),
     stats: noteStatsSchema,
   }),
   diagnosis: diagnosisSchema,
-  carousel: z.array(carouselItemSchema),
+  carousel: z.array(carouselItemSchema).min(1).refine(
+    items => items.every((item, index) => item.index === index + 1),
+    '轮播编号必须从 1 开始连续递增',
+  ),
   copy: noteCopySchema,
-  execution: z.array(z.string()),
+  execution: z.array(requiredText).min(1),
+}).refine(data => data.carousel.length === data.sample.imageCount, {
+  path: ['carousel'],
+  message: '轮播数量须与图片数量一致',
 });

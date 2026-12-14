@@ -568,7 +568,7 @@ function sampleFromSsrState(state: unknown): NoteSample | null {
   const candidates = findSsrNotes(state);
   if (candidates.length === 0) return null;
   const expected = expectedNoteId();
-  const chosen = (expected ? candidates.find((candidate) => candidate.id === expected) : undefined) ?? candidates[0];
+  const chosen = expected ? candidates.find(candidate => candidate.id === expected) : candidates[0];
   if (!chosen) return null;
 
   const sample = buildSampleFromCard(chosen.card, chosen.id);
@@ -619,6 +619,8 @@ export interface NoteCollector {
 
 export function createNoteCollector(): NoteCollector {
   const samples = new Map<string, NoteSample>();
+  // 页面快照只补全接口缺失的字段，不能因它先到就覆盖接口数据。
+  let snapshot: NoteSample | null = null;
   let lastIngestedId = '';
 
   function storeSample(sample: NoteSample): void {
@@ -650,15 +652,22 @@ export function createNoteCollector(): NoteCollector {
 
   function ingestSsrState(state: unknown): void {
     const sample = sampleFromSsrState(state);
-    if (sample) storeSample(sample);
+    if (sample) snapshot = sample;
   }
 
   function getLatest(): NoteSample | null {
-    const expected = expectedNoteId();
-    const noteId = expected || lastIngestedId;
-    const sample = noteId ? samples.get(noteId) : undefined;
-    if (sample && hasMeaningfulContent(sample)) return attachDomRects(sample);
-    return readSsrState() ?? readDom();
+    const noteId = expectedNoteId() || lastIngestedId || snapshot?.noteId;
+    const response = noteId ? samples.get(noteId) : undefined;
+    const ssr = snapshot && snapshot.noteId === noteId ? snapshot : readSsrState();
+    const sample = response && ssr && response.noteId === ssr.noteId
+      ? mergeNoteSamples(response, ssr)
+      : response ?? ssr;
+    if (!sample || !hasMeaningfulContent(sample)) return readDom();
+    if (!sample.images.length) {
+      const dom = readDom();
+      if (dom?.noteId === sample.noteId) return mergeNoteSamples(sample, dom);
+    }
+    return attachDomRects(sample);
   }
 
   return { ingestResponse, ingestSsrState, readSsrState, readDom, getLatest };

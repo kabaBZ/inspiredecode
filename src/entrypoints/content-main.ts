@@ -153,11 +153,18 @@ export default defineContentScript({
     installFetchHook();
     installXhrHook();
 
-    // MAIN 脚本在 document_start 执行，SSR 状态通常要等页面内联脚本跑完才可用。
+    // 页面已可见时，延迟脚本可能仍在阻塞 DOMContentLoaded。内联状态就绪后立即转发。
+    function relayWhenParsed() {
+      if (hookedWindow.__INITIAL_STATE__ ?? hookedWindow.__INITIAL_SSR_STATE__) {
+        emitSsrState();
+      } else if (document.readyState !== 'complete') {
+        document.addEventListener('DOMContentLoaded', emitSsrState, { once: true });
+      }
+    }
     if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', emitSsrState, { once: true });
+      document.addEventListener('readystatechange', relayWhenParsed, { once: true });
     } else {
-      emitSsrState();
+      relayWhenParsed();
     }
   },
 });

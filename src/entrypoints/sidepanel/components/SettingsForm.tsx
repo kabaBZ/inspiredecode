@@ -21,7 +21,7 @@ export function SettingsForm({
   onProbe,
 }: SettingsFormProps) {
   return (
-    <section className="panel-section">
+    <fieldset className="panel-section" disabled={saving || probing} style={{ minWidth: 0, margin: 0 }}>
       <h2>端点与设置</h2>
 
       <label className="field">
@@ -68,7 +68,7 @@ export function SettingsForm({
 
       <div className="grid-2">
         <label className="field">
-          <span>maxImages</span>
+          <span>最多取证张数</span>
           <input
             type="number"
             min={1}
@@ -78,7 +78,7 @@ export function SettingsForm({
           />
         </label>
         <label className="field">
-          <span>longEdge</span>
+          <span>图片长边（像素）</span>
           <input
             type="number"
             min={1}
@@ -90,7 +90,7 @@ export function SettingsForm({
       </div>
 
       <label className="field">
-        <span>jpegQuality（0–1）</span>
+        <span>JPEG 质量（0–1）</span>
         <input
           type="number"
           min={0.1}
@@ -112,10 +112,10 @@ export function SettingsForm({
 
       {probe.status === 'success' && (
         <p className="ok">
-          连接成功：{probe.result.model} · {probe.result.latencyMs} ms
+          测试图识别成功：{probe.result.model} · {probe.result.latencyMs} ms
         </p>
       )}
       {probe.status === 'error' && <p className="error">连接失败：{probe.message}</p>}
-    </section>
+    </fieldset>
   );
 }

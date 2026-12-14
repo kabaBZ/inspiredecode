@@ -140,6 +140,17 @@ describe('parseBlueprint', () => {
     expect(parseBlueprint(blueprint)).toEqual(blueprint);
   });
 
+  it('rejects empty, duplicated and out-of-range carousel data', () => {
+    const blueprint = makeBlueprint();
+    const item = blueprint.carousel[0]!;
+    for (const carousel of [[], [{ ...item, promptZh: '   ' }], [{ ...item, index: 2 }],
+      [{ ...item, grid: { subjectHeightPct: 165 } }], [{ ...item, grid: { subjectTopPct: -1 } }]]) {
+      expect(() => parseBlueprint({ ...blueprint, carousel })).toThrow('校验失败');
+    }
+    blueprint.sample.imageCount = 2;
+    expect(() => parseBlueprint({ ...blueprint, carousel: [item, item] })).toThrow('校验失败');
+  });
+
   it('throws INVALID_BLUEPRINT with issues for invalid structure', () => {
     const error = (() => {
       try {
@@ -157,6 +168,24 @@ describe('parseBlueprint', () => {
 });
 
 describe('decodeCapture', () => {
+  it('does not charge a request or promote an inner page when the cover is missing', async () => {
+    const capture = makeCapture();
+    capture.images[0]!.index = 2;
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(decodeCapture(config, capture)).rejects.toMatchObject({ code: 'CAPTURE_FAILED' });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('rejects a missing card even when the model also reduces imageCount', async () => {
+    const capture = makeCapture();
+    capture.images.push({ ...capture.images[0]!, index: 3 });
+    const fetchMock = vi.fn(async () => completion(JSON.stringify(makeBlueprint())));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(decodeCapture(config, capture)).rejects.toMatchObject({ code: 'INVALID_BLUEPRINT' });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it('retries once with a repair message after a validation failure', async () => {
     const fetchMock = vi
       .fn()
@@ -166,7 +195,8 @@ describe('decodeCapture', () => {
 
     const blueprint = await decodeCapture(config, makeCapture());
 
-    expect(blueprint).toEqual(makeBlueprint());
+    const { tags, stats, url } = makeCapture().note;
+    expect(blueprint).toEqual({ ...makeBlueprint(), sample: { platform: 'xiaohongshu', imageCount: 1, tags, stats, url } });
     expect(fetchMock).toHaveBeenCalledTimes(2);
 
     const init = fetchMock.mock.calls[1]?.[1] as RequestInit | undefined;
@@ -187,7 +217,8 @@ describe('decodeCapture', () => {
 
     const blueprint = await decodeCapture(config, makeCapture());
 
-    expect(blueprint).toEqual(makeBlueprint());
+    const { tags, stats, url } = makeCapture().note;
+    expect(blueprint).toEqual({ ...makeBlueprint(), sample: { platform: 'xiaohongshu', imageCount: 1, tags, stats, url } });
     expect(fetchMock).toHaveBeenCalledTimes(2);
 
     const init = fetchMock.mock.calls[1]?.[1] as RequestInit | undefined;

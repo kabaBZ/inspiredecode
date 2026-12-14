@@ -8,9 +8,9 @@ import {
 /** 90 秒是慢速视觉模型完成一次多图请求的保守上限。 */
 const REQUEST_TIMEOUT_MS = 90_000;
 
-/** 内置的 1x1 PNG，仅用于确认端点接受视觉输入，不参与解码。 */
+/** 120×48 PNG，从左到右为蓝、红、绿。只读文字的端点无法从提问中直接得到答案。 */
 const PROBE_IMAGE_DATA_URL =
-  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAHgAAAAwCAIAAABVDSmEAAAAYUlEQVR42u3QgQkAQAwCMf39d27HKDy5BcQ0mVw06club+7mRaBBCzRo0AINWqBBgxZo0AINGrRAgxZo0KAFGrRAgwYt0KAFGjRogQYt0KBBCzRogQYNWqBBCzRo0AL9QQtfjANfrFCDmQAAAABJRU5ErkJggg==';
 
 /**
  * 端点可能以三种形式配置：裸域名、带 /v1、或完整的 /chat/completions。
@@ -117,7 +117,7 @@ export async function probeEndpoint(config: EndpointConfig): Promise<ProbeResult
       {
         role: 'user',
         content: [
-          { type: 'text', text: '只回复 OK' },
+          { type: 'text', text: '从左到右识别图中三个色块。红用 R，绿用 G，蓝用 B。只回复三个字母，不加解释。' },
           { type: 'image_url', image_url: { url: PROBE_IMAGE_DATA_URL, detail: 'low' } },
         ],
       },
@@ -144,9 +144,12 @@ export async function probeEndpoint(config: EndpointConfig): Promise<ProbeResult
     throw new AppError('PROBE_FAILED', `探针响应不是合法 JSON：${describeError(error)}`);
   }
 
-  // 200 也可能是错误体或空 choices；必须确认真拿到模型文本才算探针成功。
-  if (readMessageContent(data) === null) {
+  const content = readMessageContent(data);
+  if (content === null) {
     throw new AppError('PROBE_FAILED', '探针响应缺少可用的模型文本输出');
+  }
+  if (content.replace(/[\s,，、。.!`]/g, '').toUpperCase() !== 'BRG') {
+    throw new AppError('PROBE_FAILED', '未正确识别测试图的颜色顺序，请确认模型支持图片输入');
   }
 
   const returnedModel = (data as { model?: unknown } | null)?.model;

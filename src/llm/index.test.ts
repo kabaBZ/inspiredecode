@@ -36,7 +36,7 @@ afterEach(() => {
 describe('probeEndpoint', () => {
   it('sends a small image and returns the model and latency', async () => {
     const fetchMock = vi.fn().mockResolvedValue(
-      jsonResponse({ model: 'returned-model', choices: [{ message: { content: 'OK' } }] }),
+      jsonResponse({ model: 'returned-model', choices: [{ message: { content: 'BRG' } }] }),
     );
     vi.stubGlobal('fetch', fetchMock);
 
@@ -57,12 +57,17 @@ describe('probeEndpoint', () => {
   it('falls back to the configured model when the response omits it', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn().mockResolvedValue(jsonResponse({ choices: [{ message: { content: 'OK' } }] })),
+      vi.fn().mockResolvedValue(jsonResponse({ choices: [{ message: { content: 'BRG' } }] })),
     );
 
     const result = await probeEndpoint(config);
 
     expect(result.model).toBe('vision-model');
+  });
+
+  it.each(['OK', '无法读取图片', 'RGB'])('rejects an unverified visual response %s', async (text) => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(completion(text)));
+    await expect(probeEndpoint(config)).rejects.toMatchObject({ code: 'PROBE_FAILED' });
   });
 
   it('throws PROBE_FAILED when a 200 response has no choices', async () => {

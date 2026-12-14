@@ -66,11 +66,17 @@ export function parseHeadersJson(text: string): Record<string, string> | undefin
 }
 
 export function draftToEndpoint(draft: SettingsDraft): EndpointConfig {
+  const baseUrl = draft.baseUrl.trim();
+  const model = draft.model.trim();
+  if (!/^https?:\/\//i.test(baseUrl) || !URL.canParse(baseUrl)) {
+    throw new Error('请填写以 https:// 或 http:// 开头的完整端点地址');
+  }
+  if (!model) throw new Error('请填写支持图片输入的模型名称');
   const headers = parseHeadersJson(draft.headersText);
   return {
-    baseUrl: draft.baseUrl.trim(),
+    baseUrl,
     apiKey: draft.apiKey.trim(),
-    model: draft.model.trim(),
+    model,
     ...(headers ? { headers } : {}),
   };
 }

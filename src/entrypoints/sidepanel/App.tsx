@@ -79,6 +79,8 @@ export default function App() {
 
   function handleDraftChange(key: keyof SettingsDraft, value: string) {
     setDraft((current) => ({ ...current, [key]: value }));
+    setProbe({ status: 'idle' });
+    setNotice(null);
   }
 
   async function handleSaveSettings() {
@@ -95,6 +97,7 @@ export default function App() {
     try {
       await sendRuntime<void>({ type: 'settings:save', settings: next });
       setSettings(next);
+      setDraft(settingsToDraft(next));
       setNotice({ kind: 'info', text: '设置已保存' });
     } catch (error) {
       showError('保存设置失败', error);
@@ -111,11 +114,6 @@ export default function App() {
       setProbe({ status: 'error', message: formatError(error) });
       return;
     }
-    if (!config.baseUrl) {
-      setProbe({ status: 'error', message: '请先填写 Base URL' });
-      return;
-    }
-
     setProbe({ status: 'probing' });
     try {
       const result = await sendRuntime<ProbeResult>({ type: 'endpoint:probe', config });
@@ -128,16 +126,19 @@ export default function App() {
   async function handleCapture() {
     setCapturing(true);
     setNotice(null);
+    setCapture(null);
+    setBlueprint(null);
+    setMarkdown('');
+    setHistoryMode(false);
     try {
       const result = await sendRuntime<CaptureResult>({
         type: 'capture:all',
         options: settings.options,
       });
       setCapture(result);
-      setBlueprint(null);
-      setMarkdown('');
-      setHistoryMode(false);
-      setNotice({ kind: 'info', text: `已取证 ${result.images.length} 张图片` });
+      if (result.images[0]?.index === 1) {
+        setNotice({ kind: 'info', text: `已取证 ${result.images.length} 张图片` });
+      }
     } catch (error) {
       showError('取证失败', error);
     } finally {
@@ -147,7 +148,17 @@ export default function App() {
 
   async function handleDecode() {
     if (!capture) return;
+    if (JSON.stringify(draft) !== JSON.stringify(settingsToDraft(settings))) {
+      setNotice({ kind: 'error', text: '设置尚未保存，请先保存设置再解码。' });
+      return;
+    }
+    if (!settings.endpoint.baseUrl || !settings.endpoint.model) {
+      setNotice({ kind: 'error', text: '请先填写端点地址和模型名称并保存设置。' });
+      return;
+    }
 
+    setBlueprint(null);
+    setMarkdown('');
     setDecoding(true);
     setNotice(null);
     try {
@@ -284,6 +295,7 @@ export default function App() {
           capture={capture}
           capturing={capturing}
           decoding={decoding}
+          disabled={historyLoading || exporting || saving}
           onCapture={handleCapture}
           onDecode={handleDecode}
         />
@@ -306,7 +318,7 @@ export default function App() {
             type="button"
             className="primary"
             onClick={handleExport}
-            disabled={!canExport || exporting}
+            disabled={!canExport || exporting || historyLoading}
           >
             {exporting ? '导出中…' : '导出素材包'}
           </button>
@@ -316,6 +328,7 @@ export default function App() {
         <HistorySection
           entries={history}
           loading={historyLoading}
+          disabled={capturing || decoding || exporting}
           onLoad={handleHistoryLoad}
           onClear={handleHistoryClear}
         />
